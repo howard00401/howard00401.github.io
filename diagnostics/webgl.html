@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WebGL 初始化檢測</title><style>body{font:16px/1.6 system-ui;background:#111923;color:#e2e8f0;padding:28px;max-width:1100px;margin:auto}button{font:inherit;padding:10px 18px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080d15;padding:18px}canvas{width:96px;height:64px;border:1px solid #63758a;margin:8px}</style><h1>WebGL 初始化檢測</h1><p>此頁只測試瀏覽器的繪圖接口，不加載島嶼、材質或後處理，也不會修改瀏覽器設置。</p><button id="run">運行檢測</button><div id="canvases"></div><pre id="report">等待檢測</pre><script type="module">
+const button=document.querySelector('#run'),report=document.querySelector('#report');
+const tests=[['WebGL 2 默認參數','webgl2',{}],['WebGL 2 無抗鋸齒','webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:false,powerPreference:'default',failIfMajorPerformanceCaveat:false}],['WebGL 2 原站點參數','webgl2',{antialias:true,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:true}],['WebGL 2 低功耗偏好','webgl2',{antialias:false,powerPreference:'low-power'}],['WebGL 1 默認參數','webgl',{}]];
+button.addEventListener('click',async()=>{
+ button.disabled=true;document.querySelector('#canvases').replaceChildren();
+ const results={url:location.origin,secureContext:isSecureContext,inIframe:self!==top,userAgent:navigator.userAgent,tests:[]};
+ const two=document.createElement('canvas');results.canvas2D=!!two.getContext('2d');
+ for(const [name,type,options] of tests){const canvas=document.createElement('canvas');canvas.width=96;canvas.height=64;const messages=[];canvas.addEventListener('webglcontextcreationerror',e=>messages.push(e.statusMessage||'No statusMessage'));
+  const result={name,type,options,contextCreated:false};
+  try{const gl=canvas.getContext(type,options);if(gl){result.contextCreated=true;result.actualAttributes=gl.getContextAttributes();gl.clearColor(.16,.6,.82,1);gl.clear(gl.COLOR_BUFFER_BIT);const pixel=new Uint8Array(4);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);result.pixel=Array.from(pixel);result.renderSucceeded=pixel[2]>100;const preview=document.createElement('canvas');preview.width=canvas.width;preview.height=canvas.height;preview.getContext('2d').drawImage(canvas,0,0);document.querySelector('#canvases').append(preview);gl.getExtension('WEBGL_lose_context')?.loseContext();}}catch(e){result.exception=String(e);}
+  result.creationErrors=messages;results.tests.push(result);report.textContent=JSON.stringify(results,null,2);
+ }
+ results.webgpu={interfacePresent:!!navigator.gpu};
+ if(navigator.gpu){try{const adapter=await navigator.gpu.requestAdapter();results.webgpu.adapterAvailable=!!adapter;}catch(e){results.webgpu.error=String(e);}}
+ report.textContent=JSON.stringify(results,null,2);document.body.dataset.complete='true';button.disabled=false;
+});
+</script></html>
